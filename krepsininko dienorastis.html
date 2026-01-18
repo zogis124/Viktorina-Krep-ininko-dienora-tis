@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="lt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Krepšininko dienoraštis – viktorina</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; margin:24px; line-height:1.35; background:#f7f7f8;}
+    .wrap{max-width:920px; margin:0 auto;}
+    h1{margin:0 0 6px;}
+    .meta{opacity:.8; margin:0 0 18px;}
+    .card{background:#fff; border-radius:14px; padding:16px 16px; box-shadow:0 6px 20px rgba(0,0,0,.08); margin:12px 0;}
+    .q{font-weight:650; margin:0 0 10px;}
+    .opts{display:grid; gap:8px; margin:0;}
+    label{display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:12px; border:1px solid #e6e6e6; cursor:pointer;}
+    label:hover{border-color:#cfcfcf;}
+    input[type="radio"]{margin-top:3px;}
+    .feedback{margin-top:10px; font-weight:600;}
+    .good{color:#0a7a2f;}
+    .bad{color:#b00020;}
+    .muted{opacity:.85;}
+    .topbar{display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:14px 0 10px;}
+    button{border:0; border-radius:12px; padding:10px 14px; cursor:pointer; font-weight:650; box-shadow:0 4px 12px rgba(0,0,0,.08);}
+    button.primary{background:#111; color:#fff;}
+    button.secondary{background:#fff;}
+    .score{font-weight:750;}
+    .pill{display:inline-block; padding:6px 10px; border-radius:999px; background:#fff; border:1px solid #e6e6e6;}
+    .locked label{cursor:default; opacity:.95;}
+    .correct-choice{outline:2px solid rgba(10,122,47,.35); border-color:rgba(10,122,47,.35);}
+    .wrong-choice{outline:2px solid rgba(176,0,32,.25); border-color:rgba(176,0,32,.25);}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>„Krepšininko dienoraštis“ – viktorina</h1>
+  <p class="meta">Pažymėk atsakymą. Sistema <b>iškart</b> parodys, ar teisingai, ir skaičiuos taškus.</p>
+
+  <div class="topbar">
+    <span class="pill">Klausimų: <b id="total">0</b></span>
+    <span class="pill">Taškai: <b class="score" id="score">0</b>/<span id="max">0</span></span>
+    <button class="secondary" id="resetBtn" type="button">Pradėti iš naujo</button>
+    <button class="primary" id="finishBtn" type="button">Baigti (rodyti suvestinę)</button>
+    <span class="muted" id="status"></span>
+  </div>
+
+  <div id="quiz"></div>
+
+  <div class="card" id="summary" style="display:none;">
+    <h2 style="margin:0 0 8px;">Suvestinė</h2>
+    <p style="margin:0;">Surinkai <b id="finalScore">0</b> iš <b id="finalMax">0</b> taškų.</p>
+    <p class="muted" style="margin:10px 0 0;">Patarimas: jei tai kontrolinis, gali išjungti „iškart“ tikrinimą (žr. komentarą kode).</p>
+  </div>
+</div>
+
+<script>
+  // ✅ Jei nori, kad nerodytų iškart, pakeisk į false:
+  const INSTANT_FEEDBACK = true;
+
+  // 15 klausimų pagal „The Basketball Diaries“ (Jim Carroll)
+  // Jei tavo klasėje/versijoje detalės kitokios – parašyk, pakoreguosiu klausimus.
+  const questions = [
+    { q: "Koks pagrindinio veikėjo vardas?", p: 1,
+      options: ["Jim (Džimas) Carroll", "Markas", "Tomas", "Lukas"], a: 0,
+      exp: "Pagrindinis veikėjas – Jim Carroll." },
+
+    { q: "Kuo Jim labiausiai domisi filmo pradžioje?", p: 1,
+      options: ["Krepšiniu ir rašymu", "Muzika ir šokiais", "Mokslu ir technologijomis", "Kelionėmis"], a: 0,
+      exp: "Jis žaidžia krepšinį ir rašo (dienoraštis/poezija)." },
+
+    { q: "Kokia pagrindinė filmo tema?", p: 1,
+      options: ["Priklausomybė ir jos pasekmės", "Kelionės į kosmosą", "Detektyvinė byla", "Viduramžių karai"], a: 0,
+      exp: "Filmas rodo priklausomybę ir jos žalą." },
+
+    { q: "Kas yra viena iš priežasčių, kodėl Jim pradeda slysti žemyn?", p: 1,
+      options: ["Bloga draugų įtaka ir aplinka", "Per daug namų darbų", "Nenoras sportuoti", "Persikraustymas į kitą šalį"], a: 0,
+      exp: "Didelę įtaką daro aplinka ir draugai." },
+
+    { q: "Ką „dienoraštis“ simbolizuoja Jim gyvenime?", p: 1,
+      options: ["Vidinį balsą ir bandymą suprasti save", "Tik namų darbą", "Trenerio prievartą", "Slaptą planą pabėgti"], a: 0,
+      exp: "Dienoraštis – savirefleksija, jausmų ir minčių išrašymas." },
+
+    { q: "Koks filmo žanras?", p: 1,
+      options: ["Sportinė drama / biografinė drama", "Fantastika", "Animacija", "Vesternas"], a: 0,
+      exp: "Tai drama, paremta tikrais išgyvenimais." },
+
+    { q: "Kas nutinka Jim santykiams su artimaisiais, kai problemos stiprėja?", p: 1,
+      options: ["Jie įsitempia ir griūva pasitikėjimas", "Jie tampa dar geresni", "Visiškai nesikeičia", "Jis tampa klasės lyderiu"], a: 0,
+      exp: "Priklausomybė griauna pasitikėjimą." },
+
+    { q: "Koks yra vienas aiškus filmo perduodamas perspėjimas?", p: 1,
+      options: ["Priklausomybė greitai atima kontrolę", "Sėkmė ateina be pastangų", "Melas visada padeda", "Svarbiausia – populiarumas"], a: 0,
+      exp: "Tai viena pagrindinių filmo žinučių." },
+
+    { q: "Kaip dažniausiai elgiasi Jim, susidūręs su nesėkme ar skausmu?", p: 1,
+      options: ["Ieško pabėgimo (neteisingų sprendimų)", "Iškart kreipiasi į pagalbą", "Visada išlieka ramus", "Viską ignoruoja ir sportuoja"], a: 0,
+      exp: "Jis dažnai renkasi pabėgimą, o ne sprendimą." },
+
+    { q: "Kuris teiginys geriausiai apibūdina filmo nuotaiką?", p: 1,
+      options: ["Tamsi, įtempta, realistiška", "Lengva ir komiška", "Romantiška pasaka", "Vien tik veiksmo filmas"], a: 0,
+      exp: "Filmas sunkus, realistinis." },
+
+    { q: "Ką krepšinis Jim reiškia filmo pradžioje?", p: 1,
+      options: ["Viltį ir kryptį", "Nereikalingą hobį", "Pinigų garantiją", "Baudą už elgesį"], a: 0,
+      exp: "Krepšinis jam – kryptis ir galimybė." },
+
+    { q: "Kas labiausiai parodo, kad problema tampa rimta?", p: 1,
+      options: ["Kasdienybė ima suktis apie medžiagas ir jų paiešką", "Jis pradeda skaityti daugiau knygų", "Jis laimi visus mačus", "Jis persikelia į naują mokyklą"], a: 0,
+      exp: "Priklausomybė užvaldo rutiną." },
+
+    { q: "Kokia viena svarbiausių filmo pamokų?", p: 1,
+      options: ["Pagalbos ieškojimas yra stiprybė, ne silpnybė", "Visada kaltas kažkas kitas", "Svajonės nereikalingos", "Taisyklės egzistuoja tik kitiems"], a: 0,
+      exp: "Filmas stipriai akcentuoja pagalbos svarbą." },
+
+    { q: "Ką filmas parodo apie draugų įtaką?", p: 1,
+      options: ["Ji gali ir pakelti, ir pražudyti", "Ji visada teigiama", "Ji visada nereikšminga", "Ji svarbi tik vaikystėje"], a: 0,
+      exp: "Aplinka daro labai didelę įtaką sprendimams." },
+
+    { q: "Kaip galima apibūdinti filmo žinutę pabaigoje?", p: 1,
+      options: ["Net po dugno įmanomas kelias atgal, bet jis sunkus", "Viskas išsisprendžia savaime", "Svarbiausia – šlovė", "Problemos niekada nepaveikia ateities"], a: 0,
+      exp: "Yra vilties, bet kelias nelengvas." }
+  ];
+
+  const quizEl = document.getElementById("quiz");
+  const totalEl = document.getElementById("total");
+  const scoreEl = document.getElementById("score");
+  const maxEl = document.getElementById("max");
+  const statusEl = document.getElementById("status");
+  const summaryEl = document.getElementById("summary");
+  const finalScoreEl = document.getElementById("finalScore");
+  const finalMaxEl = document.getElementById("finalMax");
+
+  let score = 0;
+  let answered = new Array(questions.length).fill(false);
+  let earned = new Array(questions.length).fill(0);
+
+  function render() {
+    quizEl.innerHTML = "";
+    totalEl.textContent = questions.length;
+    const maxPoints = questions.reduce((s,x)=>s+x.p,0);
+    maxEl.textContent = maxPoints;
+    finalMaxEl.textContent = maxPoints;
+
+    questions.forEach((item, idx) => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.dataset.idx = idx;
+
+      const q = document.createElement("p");
+      q.className = "q";
+      q.textContent = `${idx+1}. ${item.q} (${item.p} t.)`;
+      card.appendChild(q);
+
+      const opts = document.createElement("div");
+      opts.className = "opts";
+
+      item.options.forEach((opt, oi) => {
+        const label = document.createElement("label");
+        label.setAttribute("for", `q${idx}_${oi}`);
+
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = `q${idx}`;
+        input.id = `q${idx}_${oi}`;
+        input.value = oi;
+        input.disabled = answered[idx]; // lock after answered
+        input.addEventListener("change", () => onAnswer(idx, oi));
+
+        const span = document.createElement("span");
+        span.textContent = opt;
+
+        label.appendChild(input);
+        label.appendChild(span);
+        opts.appendChild(label);
+      });
+
+      card.appendChild(opts);
+
+      const fb = document.createElement("div");
+      fb.className = "feedback muted";
+      fb.id = `fb${idx}`;
+      fb.textContent = answered[idx] ? "" : (INSTANT_FEEDBACK ? "Pasirink atsakymą..." : "Pasirink atsakymą, o tada spausk „Baigti“.");
+      card.appendChild(fb);
+
+      quizEl.appendChild(card);
+
+      // If already answered, apply highlight
+      if (answered[idx]) {
+        highlightChoices(idx);
+        showFeedback(idx);
+        card.classList.add("locked");
+      }
+    });
+
+    updateScoreUI();
+  }
+
+  function updateScoreUI() {
+    score = earned.reduce((a,b)=>a+b,0);
+    scoreEl.textContent = score;
+    statusEl.textContent = `Atsakyta: ${answered.filter(Boolean).length}/${questions.length}`;
+  }
+
+  function onAnswer(idx, selected) {
+    const item = questions[idx];
+
+    if (answered[idx]) return;
+
+    answered[idx] = true;
+    const isCorrect = (selected === item.a);
+    earned[idx] = isCorrect ? item.p : 0;
+
+    if (INSTANT_FEEDBACK) {
+      highlightChoices(idx, selected);
+      showFeedback(idx, selected);
+      lockQuestion(idx);
+      updateScoreUI();
+    } else {
+      lockQuestion(idx);
+      updateScoreUI();
+    }
+  }
+
+  function lockQuestion(idx) {
+    const card = quizEl.querySelector(`.card[data-idx="${idx}"]`);
+    if (card) {
+      card.classList.add("locked");
+      card.querySelectorAll("input[type=radio]").forEach(i => i.disabled = true);
+    }
+  }
+
+  function highlightChoices(idx, selectedOverride=null) {
+    const item = questions[idx];
+    const card = quizEl.querySelector(`.card[data-idx="${idx}"]`);
+    if (!card) return;
+
+    const selected = selectedOverride ?? [...card.querySelectorAll("input[type=radio]")].find(i=>i.checked)?.value;
+    const selectedNum = selected !== undefined ? Number(selected) : null;
+
+    card.querySelectorAll("label").forEach((label, oi) => {
+      label.classList.remove("correct-choice","wrong-choice");
+      if (oi === item.a) label.classList.add("correct-choice");
+      if (selectedNum !== null && oi === selectedNum && selectedNum !== item.a) label.classList.add("wrong-choice");
+    });
+  }
+
+  function showFeedback(idx, selectedOverride=null) {
+    const item = questions[idx];
+    const card = quizEl.querySelector(`.card[data-idx="${idx}"]`);
+    const fb = document.getElementById(`fb${idx}`);
+    if (!fb || !card) return;
+
+    const selected = selectedOverride ?? [...card.querySelectorAll("input[type=radio]")].find(i=>i.checked)?.value;
+    const selectedNum = selected !== undefined ? Number(selected) : null;
+
+    if (selectedNum === null) return;
+
+    const ok = selectedNum === item.a;
+    fb.classList.remove("good","bad","muted");
+    fb.classList.add(ok ? "good" : "bad");
+    fb.textContent = ok
+      ? `✅ Teisingai! +${item.p} t. ${item.exp}`
+      : `❌ Neteisingai. Teisingas atsakymas: „${item.options[item.a]}“. ${item.exp}`;
+  }
+
+  function finish() {
+    // If instant feedback is off, show feedback now for all answered questions
+    if (!INSTANT_FEEDBACK) {
+      questions.forEach((_, idx) => {
+        if (answered[idx]) {
+          highlightChoices(idx);
+          showFeedback(idx);
+        } else {
+          const fb = document.getElementById(`fb${idx}`);
+          if (fb) {
+            fb.classList.remove("good","bad");
+            fb.classList.add("muted");
+            fb.textContent = "⚠️ Neatsakyta.";
+          }
+        }
+      });
+    }
+
+    updateScoreUI();
+    finalScoreEl.textContent = score;
+    summaryEl.style.display = "block";
+    summaryEl.scrollIntoView({behavior:"smooth", block:"start"});
+  }
+
+  function reset() {
+    score = 0;
+    answered = new Array(questions.length).fill(false);
+    earned = new Array(questions.length).fill(0);
+    summaryEl.style.display = "none";
+    render();
+  }
+
+  document.getElementById("finishBtn").addEventListener("click", finish);
+  document.getElementById("resetBtn").addEventListener("click", reset);
+
+  render();
+</script>
+</body>
+</html>
